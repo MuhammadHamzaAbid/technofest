@@ -43,30 +43,30 @@ If you fall behind: shorten P1, never QA or Ship.
 
 | # | Milestone | Acceptance check |
 |---|---|---|
-| M1 | Scaffold, models, seed data | App runs, seed creates ~10 students incl. Student A and B |
-| M2 | Auth + profile + skills | Register, login, edit profile, add offered and wanted skills |
-| M3 | Marketplace + search/filter | Cards show students and offered skills; filter by skill and category |
-| M4 | Matching + recommended | A sees B as a mutual match; one-way matches ranked lower |
-| M5 | Requests + dashboard | Send, accept, reject, mark completed; tabs show correct states |
-| M6 | Swap Match view + AI | Visual swap screen, score ring, AI text, fallback works with no key |
-| M7 | UI polish + README | Responsive, empty/loading/error states, README complete |
+| M1 | Scaffold, models, seed data | **Verified** — migrations and seed command ran; 10 demo students configured |
+| M2 | Auth + profile + skills | **Verified by tests** — signup/login, profile editing, expanded skill selection |
+| M3 | Marketplace + search/filter | **Verified by tests** — catalog suggestions and skill/category search |
+| M4 | Matching + recommended | **Verified by tests** — exact reciprocal 100 score and lower one-way score |
+| M5 | Requests + dashboard | **Verified end to end** — send, receiver accept/reject, participant completion, counts |
+| M6 | Swap Match view + AI | **Verified by tests/build** — reciprocal view, session plan, API timeout/missing-key fallback |
+| M7 | UI polish + README | **Partially verified** — frontend typecheck/build and README complete; responsive layouts still need a visual browser pass |
 
 ---
 
 ## 3. Mandatory features checklist (tick during QA)
 
-- [ ] 1. Student profile: info + offered + desired skills, editable
-- [ ] 2. Skill marketplace: browse skills and who offers them
-- [ ] 3. Search and filter: by skill and category
-- [ ] 4. Skill matching: complementary partners recommended
-- [ ] 5. Exchange requests: send, accept, reject
-- [ ] 6. Dashboard: pending, accepted, completed
-- [ ] 7. UI: attractive, responsive, easy to use
+- [x] 1. Student profile: info + offered + desired skills, editable
+- [x] 2. Skill marketplace: browse skills and who offers them
+- [x] 3. Search and filter: by skill and category
+- [x] 4. Skill matching: complementary partners recommended
+- [x] 5. Exchange requests: send, accept, reject
+- [x] 6. Dashboard: pending, accepted, completed
+- [ ] 7. UI: attractive, responsive, easy to use — implementation and build are present; do a visual browser check before calling complete
 
 Rulebook extras:
-- [ ] Real database state, no static or hardcoded screens
-- [ ] No payments, credits, coins or pricing anywhere
-- [ ] No secrets in repo (.env ignored, .env.example committed)
+- [x] Real database state, no static or hardcoded screens
+- [x] No payments, credits, coins or pricing anywhere
+- [x] No secrets in repo (.env ignored, .env.example committed)
 - [ ] Built from scratch during the contest
 
 ---
