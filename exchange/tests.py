@@ -1,8 +1,11 @@
 import json
+import os
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
+from unittest.mock import patch
 from exchange.models import Exchange, Profile, Skill, SkillOffer, SkillWant
+from exchange.matching import match_copy, scoring
 
 
 class SkillSwapFlowTests(TestCase):
@@ -51,9 +54,17 @@ class SkillSwapFlowTests(TestCase):
         self.client.login(username="student_a", password="skillswap123")
         response = self.client.post(reverse("api_exchange_action", args=[exchange.id, "accept"]), data="{}", content_type="application/json")
         self.assertEqual(response.status_code, 403)
+        response = self.client.post(reverse("api_exchange_action", args=[exchange.id, "reject"]), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 403)
         exchange.refresh_from_db()
         self.assertEqual(exchange.status, Exchange.PENDING)
         self.assertEqual(self.client.get(reverse("api_person", args=[self.pa.id])).status_code, 400)
+        self.client.logout()
+        self.client.login(username="student_b", password="skillswap123")
+        response = self.client.post(reverse("api_exchange_action", args=[exchange.id, "reject"]), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        exchange.refresh_from_db()
+        self.assertEqual(exchange.status, Exchange.REJECTED)
 
     def test_profile_edit_and_search_filter(self):
         self.client.login(username="student_a", password="skillswap123")
@@ -65,23 +76,37 @@ class SkillSwapFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["people"][0]["name"], "Hamza")
 
-    def test_semantic_skill_matching_and_request_message(self):
-        photoshop = Skill.objects.create(name="Adobe Photoshop", category="Design")
-        SkillOffer.objects.filter(profile=self.pa).delete()
-        SkillWant.objects.filter(profile=self.pa).delete()
-        SkillOffer.objects.create(profile=self.pa, skill=photoshop)
-        SkillWant.objects.create(profile=self.pa, skill=self.python)
+    def test_exact_mutual_match_and_request_message(self):
         self.client.login(username="student_a", password="skillswap123")
         response = self.client.get(reverse("api_people"))
         match = response.json()["people"][0]
         self.assertTrue(match["mutual"])
-        self.assertEqual(match["score"], 92)
+        self.assertEqual(match["score"], 100)
         detail = self.client.get(reverse("api_person", args=[self.pb.id])).json()
         self.assertIn("requestDraft", detail)
         self.assertEqual(len(detail["learningPlan"]), 3)
+        self.assertTrue(detail["firstSession"])
         created = self.client.post(reverse("api_exchanges"), data='{"personId": %d, "message":"Let us trade skills!"}' % self.pb.id, content_type="application/json")
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.json()["exchange"]["message"], "Let us trade skills!")
+
+    def test_one_way_match_scores_lower_with_same_category_bonus(self):
+        SkillOffer.objects.filter(profile=self.pa).delete()
+        SkillWant.objects.filter(profile=self.pb).delete()
+        SkillOffer.objects.create(profile=self.pa, skill=self.python)
+        score, mutual = scoring(self.pa, self.pb)
+        self.assertEqual(score, 60)
+        self.assertFalse(mutual)
+
+    def test_ai_explanation_and_first_session_fallbacks(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+            explanation, plan, _ = match_copy(self.pa, self.pb, 100)
+        self.assertIn("Python Programming", plan)
+        self.assertIn("Hamza", explanation)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), patch("exchange.matching.urllib.request.urlopen", side_effect=TimeoutError):
+            explanation, plan, _ = match_copy(self.pa, self.pb, 100)
+        self.assertIn("Python Programming", plan)
+        self.assertIn("Hamza", explanation)
 
     def test_skill_catalog_is_searchable_and_free_text_suggests_tags(self):
         self.client.login(username="student_a", password="skillswap123")

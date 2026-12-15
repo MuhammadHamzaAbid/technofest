@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from exchange.models import Profile, Skill, SkillOffer, SkillWant, Exchange
 
 PEOPLE = [
-    ("student_a", "Ayesha Khan", "Graphic Design", ["Canva", "Illustrator"], ["Python Programming"], "I turn ideas into visual stories."),
+    ("student_a", "Ayesha Khan", "Graphic Design", ["Graphic Design", "Canva", "Illustrator"], ["Python Programming"], "I turn ideas into visual stories."),
     ("student_b", "Hamza Ahmed", "Python Programming", ["Python Programming", "Data Analysis"], ["Graphic Design"], "Building small tools and learning by making."),
     ("sana", "Sana Malik", "Video Editing", ["Video Editing", "Photography"], ["Digital Marketing"], "Short-form video maker and camera nerd."),
     ("bilal", "Bilal Raza", "Digital Marketing", ["Digital Marketing", "Copywriting"], ["Video Editing"], "Helping student ideas find their audience."),

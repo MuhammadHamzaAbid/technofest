@@ -8,3 +8,5 @@ venv/
 node_modules/
 staticfiles/
 .pytest_cache/
+
+brag-output-*/

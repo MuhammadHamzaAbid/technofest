@@ -1,6 +1,4 @@
 import json
-import os
-import urllib.request
 from functools import wraps
 from django.contrib.auth import authenticate, login, logout
 from django.db.models import Q
@@ -9,7 +7,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from .models import Exchange, Profile, Skill, SkillOffer, SkillWant
-from .matching import current_profile, candidate_rows, scoring, match_copy, ALIASES, canonical, related, prime_semantic_embeddings
+from .matching import current_profile, candidate_rows, scoring, match_copy, ALIASES, canonical
 
 
 def body(request):
@@ -39,10 +37,10 @@ def person_data(p, me=None):
         wanted = list(me.wants.select_related("skill"))
         mine = list(me.offers.select_related("skill"))
         theirs = list(p.wants.select_related("skill"))
-        learned = next(((a.skill.name, b.skill.name) for a in offered for b in wanted if related(a.skill.name, b.skill.name)), None)
-        taught = next(((a.skill.name, b.skill.name) for a in mine for b in theirs if related(a.skill.name, b.skill.name)), None)
-        if learned and taught: reason = f"They offer {learned[0]} (related to your {learned[1]}), and want your {taught[0]} experience."
-        elif learned: reason = f"Their {learned[0]} experience is related to the {learned[1]} you want to learn."
+        learned = next(((a.skill.name, b.skill.name) for a in offered for b in wanted if a.skill_id == b.skill_id), None)
+        taught = next(((a.skill.name, b.skill.name) for a in mine for b in theirs if a.skill_id == b.skill_id), None)
+        if learned and taught: reason = f"They offer {learned[0]}, which you want to learn, and want your {taught[0]} experience."
+        elif learned: reason = f"Their {learned[0]} matches the {learned[1]} you want to learn."
         elif taught: reason = f"You can share {taught[0]}, a skill they want to learn."
         else: reason = "Explore their profile for interests that could complement yours."
         result["matchReason"] = reason
@@ -135,19 +133,7 @@ def skill_suggest_view(request):
     if not results:
         words = {w for w in phrase.replace("/", " ").replace(",", " ").split() if len(w) > 3}
         results = [skill for skill in catalog if any(w in skill.name.lower() for w in words)][:5]
-    key = os.environ.get("OPENAI_API_KEY")
-    if key and catalog:
-        try:
-            names = [s.name for s in catalog]
-            payload = json.dumps({"model":"gpt-4o-mini","messages":[{"role":"user","content":f"Map this student skill description to at most 5 exact tags from this JSON list. Return only a JSON array of exact names. Description: {phrase!r}. Tags: {json.dumps(names)}"}],"temperature":0}).encode()
-            req = urllib.request.Request("https://api.openai.com/v1/chat/completions", payload, {"Authorization":f"Bearer {key}","Content-Type":"application/json"})
-            with urllib.request.urlopen(req, timeout=4) as res: answer=json.loads(res.read())["choices"][0]["message"]["content"]
-            ai_names=json.loads(answer)
-            ai_ids={name for name in ai_names if isinstance(name,str)}
-            results=[s for s in catalog if s.name in ai_ids]
-        except Exception:
-            pass
-    return JsonResponse({"skills": [{"id": x.id, "name": x.name, "category": x.category} for x in results[:8]], "note": "AI suggestions when configured; select only the tags that fit."})
+    return JsonResponse({"skills": [{"id": x.id, "name": x.name, "category": x.category} for x in results[:8]], "note": "Suggested tags from your description — choose the ones that fit."})
 
 
 @api_auth
@@ -158,14 +144,6 @@ def bio_suggest_view(request):
     wants = Skill.objects.filter(id__in=(data or {}).get("wanted", [])).values_list("name", flat=True)[:4]
     if not offers: return fail("Pick at least one skill you can teach first.")
     bio = f"I enjoy sharing {', '.join(offers)} through practical, friendly sessions. I’m currently exploring {', '.join(wants) if wants else 'new ideas'} and would love to learn together."
-    key = os.environ.get("OPENAI_API_KEY")
-    if key:
-        try:
-            payload=json.dumps({"model":"gpt-4o-mini","messages":[{"role":"user","content":f"Write a warm, authentic student skill-swap bio under 240 characters. Skills offered: {list(offers)}. Skills wanted: {list(wants)}. Avoid claims not provided."}],"temperature":0.6}).encode()
-            req=urllib.request.Request("https://api.openai.com/v1/chat/completions",payload,{"Authorization":f"Bearer {key}","Content-Type":"application/json"})
-            with urllib.request.urlopen(req,timeout=4) as res: bio=json.loads(res.read())["choices"][0]["message"]["content"].strip()
-        except Exception:
-            pass
     return JsonResponse({"bio": bio[:240]})
 
 
@@ -211,15 +189,12 @@ def person_view(request, profile_id):
     me = current_profile(request.user)
     other = get_object_or_404(Profile.objects.select_related("user"), pk=profile_id)
     if other.id == me.id: return fail("You cannot swap with yourself.", 400)
-    prime_semantic_embeddings([me, other])
     score, mutual = scoring(me, other)
-    explanation, label = match_copy(me, other, score)
-    learned = next((w.skill.name for w in me.wants.select_related("skill") if any(related(w.skill.name, o.skill.name) for o in other.offers.select_related("skill"))), None)
-    taught = next((o.skill.name for o in me.offers.select_related("skill") if any(related(o.skill.name, w.skill.name) for w in other.wants.select_related("skill"))), None)
-    learn = [learned] if learned else []
-    teach = [taught] if taught else []
+    explanation, first_session, label = match_copy(me, other, score)
+    learn = list(me.wants.filter(skill__offers__profile=other).values_list("skill__name", flat=True).distinct())
+    teach = list(me.offers.filter(skill__wants__profile=other).values_list("skill__name", flat=True).distinct())
     draft = f"Hi {other.display_name.split()[0]}, I noticed you’re interested in {', '.join(teach) or 'learning new skills'}. I can share {', '.join(teach) or 'my experience'} and would love to learn {', '.join(learn) or 'from your experience'} in return. Would you be up for a friendly skill swap?"
-    return JsonResponse({"person": person_data(other, me), "score": score, "mutual": mutual, "explanation": explanation, "explanationLabel": label, "requestDraft": draft, "learningPlan": [f"Session 1 · Set a small goal and share the basics of {teach[0] if teach else 'your skill'}.", f"Session 2 · Practice together and get feedback on {learn[0] if learn else 'a first attempt'}.", "Session 3 · Build a small project using both skills, then reflect and choose what to learn next."]})
+    return JsonResponse({"person": person_data(other, me), "score": score, "mutual": mutual, "explanation": explanation, "explanationLabel": label, "firstSession": first_session, "requestDraft": draft, "learningPlan": [first_session, f"Session 2 · Practice {learn[0] if learn else 'together'} and exchange feedback.", "Session 3 · Build a small project using both skills, then choose what to learn next."]})
 
 
 @api_auth
@@ -230,15 +205,14 @@ def exchange_create_view(request, data=None):
     if not data: return fail("Choose a student to swap with.")
     other = get_object_or_404(Profile, pk=data.get("personId"))
     if me.id == other.id: return fail("You cannot request yourself.")
-    prime_semantic_embeddings([me, other])
     score, mutual = scoring(me, other)
     if not mutual: return fail("This is a partial match. Add complementary skills to propose a full exchange.")
-    from_me = next((x.skill for x in me.offers.select_related("skill") if any(related(x.skill.name, y.skill.name) for y in other.wants.select_related("skill"))), None)
-    from_them = next((x.skill for x in other.offers.select_related("skill") if any(related(x.skill.name, y.skill.name) for y in me.wants.select_related("skill"))), None)
+    from_me = me.offers.filter(skill__wants__profile=other).select_related("skill").first()
+    from_them = me.wants.filter(skill__offers__profile=other).select_related("skill").first()
     if not from_them or not from_me: return fail("A complete swap needs one skill each person wants to learn.")
     active = Exchange.objects.filter(Q(sender=me, receiver=other) | Q(sender=other, receiver=me), status__in=[Exchange.PENDING, Exchange.ACCEPTED]).exists()
     if active: return fail("There is already an active request with this student.", 409)
-    item = Exchange.objects.create(sender=me, receiver=other, sender_teaches=from_me, receiver_teaches=from_them, message=str(data.get("message", ""))[:500])
+    item = Exchange.objects.create(sender=me, receiver=other, sender_teaches=from_me.skill, receiver_teaches=from_them.skill, message=str(data.get("message", ""))[:500])
     return JsonResponse({"exchange": exchange_data(item, me)}, status=201)
 
 
