@@ -51,6 +51,7 @@ class Exchange(models.Model):
     receiver = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="received_exchanges")
     sender_teaches = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name="sender_exchange")
     receiver_teaches = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name="receiver_exchange")
+    message = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
 

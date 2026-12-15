@@ -1,0 +1,67 @@
+html {
+  scroll-behavior: smooth;
+}
+
+#how-it-works,
+#explore-skills,
+#why-skillswap {
+  scroll-margin-top: 92px;
+}
+
+.skill-tools,
+.skill-suggest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 10px;
+}
+
+.skill-tools input,
+.skill-suggest input,
+.request-draft textarea {
+  width: 100%;
+  border: 1px solid #dfe4da;
+  border-radius: 7px;
+  background: #fffefa;
+  padding: 12px 14px;
+  color: #26362c;
+  font: inherit;
+}
+
+.skill-tools > span,
+.skill-suggest input::placeholder {
+  white-space: nowrap;
+  color: #7a877c;
+  font-size: 12px;
+}
+
+.suggested-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+
+.suggested-tags > span { width: 100%; color: #6c7c70; font-size: 12px; }
+.suggested-tags button { border: 1px solid #cbdac9; border-radius: 99px; background: #eff4ec; padding: 7px 11px; color: #315b3e; cursor: pointer; }
+.suggested-tags button.picked { background: #28583c; color: white; }
+.bio-generate { justify-self: start; color: #315b3e; }
+.ai-plan ol { display: grid; gap: 9px; padding-left: 23px; color: #526257; line-height: 1.6; }
+.request-draft { display: grid; gap: 14px; }
+.request-draft .btn { justify-self: start; }
+.request-draft > small { color: #78847b; }
+.exchange-message { margin: 10px 0; padding: 10px 13px; border-left: 2px solid #8eaa8e; background: #f5f7f1; color: #5d6a60; font-size: 13px; }
+.match-reason { padding: 9px 11px; border-radius: 6px; background: #f0f5ed; color: #48664e !important; font-size: 12px !important; line-height: 1.5 !important; }
+
+@media (max-width: 640px) {
+  .skill-tools,
+  .skill-suggest { align-items: stretch; flex-direction: column; }
+  .skill-tools > span { white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

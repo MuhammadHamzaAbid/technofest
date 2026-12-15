@@ -18,6 +18,9 @@ PEOPLE = [
 class Command(BaseCommand):
     help = "Create or refresh ten local demo students and sample exchanges."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--skills-only", action="store_true", help="Add the full skill catalog without refreshing demo profiles.")
+
     def handle(self, *args, **kwargs):
         # Hash once; every seeded account shares this documented demo password.
         demo_user = User(username="demo-template")
@@ -29,7 +32,18 @@ class Command(BaseCommand):
             "Video Editing": "Media", "Photography": "Media", "Digital Marketing": "Business", "Copywriting": "Business", "Excel & Data": "Business",
             "Public Speaking": "Communication", "Writing": "Communication",
         }
+        skill_categories.update({
+            "Adobe Photoshop":"Design","Adobe InDesign":"Design","Brand Identity":"Design","Logo Design":"Design","Poster Design":"Design","Typography":"Design","Digital Illustration":"Design","Procreate":"Design","Motion Design":"Design","Design Systems":"Design","UX Research":"Design","Wireframing":"Design","Prototyping":"Design","Accessibility Design":"Design",
+            "Web Design":"Technology","Product Design":"Design","Presentation Design":"Design","3D Design":"Design","Interior Design":"Design","Fashion Design":"Design","Architecture":"Design",
+            "JavaScript":"Technology","TypeScript":"Technology","React":"Technology","Vue.js":"Technology","Next.js":"Technology","Node.js":"Technology","Django":"Technology","Flask":"Technology","Java":"Technology","C++":"Technology","C#":"Technology","PHP":"Technology","SQL":"Technology","Database Design":"Technology","Git & GitHub":"Technology","API Development":"Technology","Mobile App Development":"Technology","Android Development":"Technology","iOS Development":"Technology","Cybersecurity":"Technology","Networking":"Technology","Linux":"Technology","Cloud Computing":"Technology","DevOps":"Technology","Testing & QA":"Technology","Arduino":"Technology","Robotics":"Technology","Game Development":"Technology","Unity":"Technology","Unreal Engine":"Technology","Machine Learning":"Technology","Artificial Intelligence":"Technology","Deep Learning":"Technology","Data Science":"Technology","Statistics":"Technology","Pandas":"Technology","Data Visualization":"Technology","Power BI":"Technology","Tableau":"Technology","Google Sheets":"Business","Microsoft Excel":"Business","Accounting":"Business","Bookkeeping":"Business","Financial Literacy":"Business","Business Planning":"Business","Entrepreneurship":"Business","Market Research":"Business","Project Management":"Business","Product Management":"Business","Sales":"Business","Negotiation":"Business","Leadership":"Business","Operations":"Business","Human Resources":"Business","SEO":"Business","Social Media Marketing":"Business","Content Marketing":"Business","Email Marketing":"Business","Advertising":"Business","Community Management":"Business",
+            "Adobe Premiere Pro":"Media","DaVinci Resolve":"Media","After Effects":"Media","Filmmaking":"Media","Scriptwriting":"Media","Podcasting":"Media","Audio Editing":"Media","Sound Design":"Media","Music Production":"Media","DJing":"Media","Voice Acting":"Media","Lighting":"Media","Cinematography":"Media","Portrait Photography":"Media","Product Photography":"Media","Photo Editing":"Media","Animation":"Media","Livestreaming":"Media",
+            "Academic Writing":"Communication","Creative Writing":"Communication","Technical Writing":"Communication","Copywriting":"Communication","Proofreading":"Communication","Research":"Communication","Tutoring":"Communication","Teaching":"Communication","Storytelling":"Communication","Debate":"Communication","Interview Skills":"Communication","Languages":"Communication","English Conversation":"Communication","Urdu":"Communication","Arabic":"Communication","Public Relations":"Communication",
+            "Cooking":"Lifestyle","Baking":"Lifestyle","Fitness":"Lifestyle","Yoga":"Lifestyle","Meditation":"Lifestyle","First Aid":"Lifestyle","Gardening":"Lifestyle","Event Planning":"Lifestyle","Time Management":"Lifestyle","Study Skills":"Lifestyle","Note-taking":"Lifestyle","Chess":"Lifestyle","Calligraphy":"Lifestyle","Sewing":"Lifestyle","DIY & Crafts":"Lifestyle",
+        })
         skills = {name: Skill.objects.get_or_create(name=name, defaults={"category": cat})[0] for name, cat in skill_categories.items()}
+        if kwargs.get("skills_only"):
+            self.stdout.write(self.style.SUCCESS(f"Added or confirmed {len(skills)} catalog skills."))
+            return
         profiles = {}
         for username, name, primary, offers, wants, bio in PEOPLE:
             user, _ = User.objects.get_or_create(username=username, defaults={"email": f"{username}@skillswap.demo"})

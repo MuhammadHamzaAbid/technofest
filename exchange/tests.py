@@ -1,3 +1,4 @@
+import json
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
@@ -63,6 +64,37 @@ class SkillSwapFlowTests(TestCase):
         response = self.client.get(reverse("api_people") + "?q=Python&category=Technology")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["people"][0]["name"], "Hamza")
+
+    def test_semantic_skill_matching_and_request_message(self):
+        photoshop = Skill.objects.create(name="Adobe Photoshop", category="Design")
+        SkillOffer.objects.filter(profile=self.pa).delete()
+        SkillWant.objects.filter(profile=self.pa).delete()
+        SkillOffer.objects.create(profile=self.pa, skill=photoshop)
+        SkillWant.objects.create(profile=self.pa, skill=self.python)
+        self.client.login(username="student_a", password="skillswap123")
+        response = self.client.get(reverse("api_people"))
+        match = response.json()["people"][0]
+        self.assertTrue(match["mutual"])
+        self.assertEqual(match["score"], 92)
+        detail = self.client.get(reverse("api_person", args=[self.pb.id])).json()
+        self.assertIn("requestDraft", detail)
+        self.assertEqual(len(detail["learningPlan"]), 3)
+        created = self.client.post(reverse("api_exchanges"), data='{"personId": %d, "message":"Let us trade skills!"}' % self.pb.id, content_type="application/json")
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json()["exchange"]["message"], "Let us trade skills!")
+
+    def test_skill_catalog_is_searchable_and_free_text_suggests_tags(self):
+        self.client.login(username="student_a", password="skillswap123")
+        response = self.client.post(reverse("api_skill_suggest"), data='{"text":"I can make logos and posters"}', content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(any(x["name"] == "Graphic Design" for x in response.json()["skills"]))
+        self.assertTrue(response.json()["skills"])
+
+    def test_profile_accepts_more_skill_tags(self):
+        self.client.login(username="student_a", password="skillswap123")
+        extra = [Skill.objects.create(name=f"Skill {i}", category="Other").id for i in range(1, 13)]
+        response = self.client.put(reverse("api_profile"), data=json.dumps({"name":"Ayesha", "offered":extra, "wanted":[]}), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
 
     def test_frontend_and_unauthenticated_api(self):
         self.assertContains(self.client.get("/"), "/static/app/app.js")

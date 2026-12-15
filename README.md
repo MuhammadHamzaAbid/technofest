@@ -2,6 +2,8 @@
 
 SkillSwap is a non-monetary campus marketplace for students to teach skills they know and learn skills they want. The app uses Django authentication, permission-checked exchange requests, and SQLite persistence. Matching is deterministic and explainable; a short AI-written match note is optional and gracefully falls back to local copy.
 
+The public homepage introduces the peer-to-peer learning model, shows how reciprocal matches work, and links directly to account creation and login.
+
 ## Run locally
 
 1. Install Python 3.12+ and Node.js 20+.
@@ -30,6 +32,8 @@ SkillSwap is a non-monetary campus marketplace for students to teach skills they
 
 For local AI match explanations, set `OPENAI_API_KEY` in the environment (optional). If it is missing or the API fails, the app uses a built-in session-plan fallback. Set `DJANGO_SECRET_KEY` before deploying; the checked-in fallback key is for local demo use only.
 
+The demo seeder adds a 147-skill catalog. To expand only the catalog in an existing database without refreshing demo profiles, run `python manage.py seed_demo --skills-only`.
+
 ## Demo accounts
 
 All seeded accounts use password `skillswap123`.
@@ -53,7 +57,7 @@ Seed records include pending, accepted, and completed exchanges. Student A and S
 
 ## Judge questions
 
-- **How matching works:** the server compares skill IDs; mutual need scores 100, one-way 50, with a same-category bonus up to a 100 point cap.
+- **How matching works:** exact mutual interests score 100%; semantically related mutual interests score 92%; one-way fits score 55–60%. Curated skill aliases always work offline; with `OPENAI_API_KEY`, embeddings can extend semantic matching and mutual fits rank first.
 - **What AI does:** it writes a short match explanation and first-session idea. If there is no OpenAI key or the API fails, a template response appears instead.
 - **How it is built:** React + TypeScript + Vite client; Django session auth, CSRF-protected JSON API, permission checks, and SQLite persistence.
 - **What comes next:** skill normalization, scheduling, notifications, and optional peer feedback.
@@ -62,7 +66,10 @@ Seed records include pending, accepted, and completed exchanges. Student A and S
 
 - Create an account and edit profile, offered skills, and desired skills.
 - Browse students, search people and skills, and filter by skill category.
-- View explainable match scores: mutual fit 100; one-way interest 50; same-field bonus +10 (capped at 100).
+- View explainable match scores: exact mutual 100%, related mutual 92%, and one-way 55–60%.
+- Find semantic matches across aliases and related skill names (for example Photoshop ↔ Graphic Design and ML ↔ Python/Data Science); mutual fits rank first and show a match reason.
+- Search a 147-skill catalog, ask for tags from a free-text skill description, and select up to 12 skills to teach and 12 to learn.
+- Draft a profile bio, an editable personalized exchange invitation, and a three-session learning starter plan. OpenAI suggestions are optional and fall back to local responses.
 - See a visual two-way Swap Match with an optional AI session suggestion and offline fallback.
 - Send requests; only recipients can accept or decline; only participants can complete accepted exchanges.
 - Track pending, accepted, rejected, and completed exchange states.
