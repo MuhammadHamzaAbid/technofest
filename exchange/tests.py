@@ -1,0 +1,76 @@
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+from exchange.models import Exchange, Profile, Skill, SkillOffer, SkillWant
+
+
+class SkillSwapFlowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = User.objects.create_user("student_a", password="skillswap123")
+        cls.b = User.objects.create_user("student_b", password="skillswap123")
+        cls.pa = Profile.objects.create(user=cls.a, display_name="Ayesha")
+        cls.pb = Profile.objects.create(user=cls.b, display_name="Hamza")
+        cls.design = Skill.objects.create(name="Graphic Design", category="Design")
+        cls.python = Skill.objects.create(name="Python Programming", category="Technology")
+        SkillOffer.objects.create(profile=cls.pa, skill=cls.design)
+        SkillWant.objects.create(profile=cls.pa, skill=cls.python)
+        SkillOffer.objects.create(profile=cls.pb, skill=cls.python)
+        SkillWant.objects.create(profile=cls.pb, skill=cls.design)
+
+    def test_login_and_reciprocal_match(self):
+        self.assertTrue(self.client.login(username="student_a", password="skillswap123"))
+        response = self.client.get(reverse("api_people"))
+        self.assertEqual(response.status_code, 200)
+        person = response.json()["people"][0]
+        self.assertEqual(person["name"], "Hamza")
+        self.assertEqual(person["score"], 100)
+        self.assertTrue(person["mutual"])
+
+    def test_send_accept_complete_exchange(self):
+        self.client.login(username="student_a", password="skillswap123")
+        response = self.client.post(reverse("api_exchanges"), data='{"personId": %d}' % self.pb.id, content_type="application/json")
+        self.assertEqual(response.status_code, 201)
+        exchange = Exchange.objects.get(sender=self.pa, receiver=self.pb)
+        self.assertEqual(self.client.get(reverse("api_exchanges")).json()["counts"]["pending"], 1)
+        self.client.logout()
+        self.client.login(username="student_b", password="skillswap123")
+        response = self.client.post(reverse("api_exchange_action", args=[exchange.id, "accept"]), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        exchange.refresh_from_db()
+        self.assertEqual(exchange.status, Exchange.ACCEPTED)
+        self.assertEqual(self.client.get(reverse("api_exchanges") + "?status=accepted").json()["exchanges"][0]["status"], Exchange.ACCEPTED)
+        self.client.post(reverse("api_exchange_action", args=[exchange.id, "complete"]), data="{}", content_type="application/json")
+        exchange.refresh_from_db()
+        self.assertEqual(exchange.status, Exchange.COMPLETED)
+        self.assertEqual(self.client.get(reverse("api_exchanges")).json()["counts"]["completed"], 1)
+
+    def test_only_recipient_can_accept_and_no_self_requests(self):
+        exchange = Exchange.objects.create(sender=self.pa, receiver=self.pb, sender_teaches=self.design, receiver_teaches=self.python)
+        self.client.login(username="student_a", password="skillswap123")
+        response = self.client.post(reverse("api_exchange_action", args=[exchange.id, "accept"]), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 403)
+        exchange.refresh_from_db()
+        self.assertEqual(exchange.status, Exchange.PENDING)
+        self.assertEqual(self.client.get(reverse("api_person", args=[self.pa.id])).status_code, 400)
+
+    def test_profile_edit_and_search_filter(self):
+        self.client.login(username="student_a", password="skillswap123")
+        response = self.client.put(reverse("api_profile"), data='{"name":"Ayesha K","university":"Air University","bio":"Design student","offered":[%d],"wanted":[%d]}' % (self.design.id, self.python.id), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.pa.refresh_from_db()
+        self.assertEqual(self.pa.display_name, "Ayesha K")
+        response = self.client.get(reverse("api_people") + "?q=Python&category=Technology")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["people"][0]["name"], "Hamza")
+
+    def test_frontend_and_unauthenticated_api(self):
+        self.assertContains(self.client.get("/"), "/static/app/app.js")
+        response = self.client.get(reverse("api_skills"))
+        self.assertEqual(response.status_code, 401)
+
+    def test_signup_creates_a_real_profile_and_session(self):
+        response = self.client.post(reverse("api_signup"), data='{"username":"newlearner","name":"New Learner","email":"learner@example.edu","password":"a-very-strong-skill-swap-passphrase"}', content_type="application/json")
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(User.objects.filter(username="newlearner", profile__display_name="New Learner").exists())
+        self.assertTrue(self.client.get(reverse("api_session")).json()["authenticated"])
