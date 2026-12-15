@@ -49,7 +49,7 @@ If you fall behind: shorten P1, never QA or Ship.
 | M4 | Matching + recommended | **Verified by tests** — exact reciprocal 100 score and lower one-way score |
 | M5 | Requests + dashboard | **Verified end to end** — send, receiver accept/reject, participant completion, counts |
 | M6 | Swap Match view + AI | **Verified by tests/build** — reciprocal view, session plan, API timeout/missing-key fallback |
-| M7 | UI polish + README | **Partially verified** — frontend typecheck/build and README complete; responsive layouts still need a visual browser pass |
+| M7 | UI polish + README | **Verified** — frontend typecheck/build and README complete; desktop dashboard reviewed, mobile dashboard visually checked at 403px wide |
 
 ---
 
@@ -61,7 +61,7 @@ If you fall behind: shorten P1, never QA or Ship.
 - [x] 4. Skill matching: complementary partners recommended
 - [x] 5. Exchange requests: send, accept, reject
 - [x] 6. Dashboard: pending, accepted, completed
-- [ ] 7. UI: attractive, responsive, easy to use — implementation and build are present; do a visual browser check before calling complete
+- [x] 7. UI: attractive, responsive, easy to use — desktop dashboard and 403px mobile layout visually checked in Chrome device mode
 
 Rulebook extras:
 - [x] Real database state, no static or hardcoded screens
